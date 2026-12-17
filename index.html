@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rondas</title>
+<meta name="claude:search" content="App de móvil para hacer rondas de vigilancia: lista ordenada de puntos de control con nombre, nota y foto, que se marcan con doble confirmación. Lleva cronómetro de jornada, cronómetro de ronda y cuenta atrás con alarma hasta la siguiente ronda, y lo guarda todo aunque se cierre. Estilo app de entrenamiento con números grandes, pestañas abajo y minimapa de puntos.">
+<meta name="theme-color" content="#14181c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1215);--ink:light-dark(#121518,#eef0f2);--mut:light-dark(#5b636c,#9aa3ad);--card:light-dark(#eff1f4,#1b2026);--line:light-dark(#d6dbe1,#2e353e);--acc:#e8461e;--ok:#1f8a4c;--me:#2563eb;--top:#14181c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.num{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 16px;background:var(--card);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font-size:16px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.mut{color:var(--mut)}.lab{font-size:14px;color:var(--mut);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--top);color:#fff;padding:14px 16px 18px}
+#top .in{max-width:560px;margin:auto;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:start}
+#top h1{font-size:18px;color:#ff9a7a;letter-spacing:.02em}
+#clock{font-size:clamp(44px,14vw,60px);margin-top:2px}
+#gps{font-size:13px;color:#c9d0d7;text-align:end;padding-top:3px}
+#sub{grid-column:1/-1;color:#d6dce2;font-size:16px;font-weight:500}
+#sub.late{color:#ff9a7a;font-weight:700}
+</style>
+<header id="top"><div class="in">
+<div><h1>Rondas · jornada</h1><div id="clock" class="num">00:00:00</div></div>
+<div id="gps">GPS…</div>
+<div id="sub">Jornada sin empezar</div>
+</div></header>
+
+<style>
+main{max-width:560px;margin:auto;padding:16px}
+.view{display:grid;gap:14px}
+.view[hidden]{display:none}
+.card button:not(.big){background:var(--bg)}
+.big{background:var(--acc);color:#fff;font-size:20px;min-height:60px;width:100%}
+.big.danger{background:#b3261e}
+.wide{width:100%}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--mut)}
+.card{background:var(--card);border-radius:16px;padding:16px;display:grid;gap:10px}
+.hero{text-align:center;padding:10px 0 4px}
+.huge{font-size:clamp(64px,22vw,96px)}
+.mid{font-size:40px}
+.hero.late .huge,.hero.late #cdLab{color:var(--acc)}
+.empty{text-align:center;padding:24px 8px;display:grid;gap:12px}
+.empty h2{font-size:32px}
+.rhead{display:flex;justify-content:space-between;align-items:end}
+.prog{height:10px;background:var(--card);border-radius:6px;overflow:hidden}
+.prog div{height:100%;background:var(--ok)}
+.target{border:3px solid var(--acc);border-radius:18px;padding:16px;display:grid;gap:10px}
+.target h2{font-size:34px;display:flex;gap:10px;align-items:center}
+.target p{margin:0;font-size:17px}
+.target img{width:100%;max-height:260px;object-fit:cover;border-radius:12px}
+#tdist{font-size:18px;font-weight:600}
+.no{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 18px/1 "Barlow Condensed",sans-serif}
+h3{font-size:22px;margin-top:6px}
+ol.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.pt>button:first-child{display:flex;gap:12px;align-items:center;text-align:start;width:100%;padding:10px 12px}
+.pt img{width:48px;height:48px;object-fit:cover;border-radius:8px;flex:none}
+.pt .tx{display:grid;flex:1}
+.pt small{color:var(--mut);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt.ok .no{background:var(--ok);color:#fff}
+.pt.skip .no{background:var(--mut);color:var(--bg)}
+.pt.skip b{text-decoration:line-through}
+.pt.next>button:first-child{outline:2px solid var(--acc)}
+.pt.next .no{background:var(--acc);color:#fff}
+.mv{display:flex;gap:4px}.mv button{min-width:44px;padding:0}
+.leg{grid-column:1/-1;font-size:14px;color:var(--mut);padding-inline-start:58px}
+.map{background:var(--card);border-radius:16px;overflow:hidden}
+.map svg{display:block;width:100%;height:auto}
+.map p{margin:0;padding:18px 16px;color:var(--mut);font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 120px}
+.kv{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.kv b{font:700 26px/1 "Barlow Condensed",sans-serif}
+.step{display:flex;align-items:center;gap:8px}
+.step button{min-width:52px}
+.step .num{font-size:26px;flex:1;text-align:center}
+label{display:grid;gap:4px;font-weight:600;font-size:15px}
+.tog{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:500;min-height:44px}
+.tog input{width:26px;height:26px;flex:none}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:6px 4px;text-align:start;border-bottom:1px solid var(--line)}
+details summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center}
+textarea{resize:vertical}
+</style>
+<main>
+<section id="v-ronda" class="view"></section>
+<section id="v-puntos" class="view" hidden></section>
+<section id="v-tiempos" class="view" hidden></section>
+</main>
+
+<style>
+#tabs{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+#tabs button{background:transparent;font-size:17px;color:var(--mut);min-height:52px;border-radius:10px}
+#tabs button[aria-current=page]{color:var(--acc);background:var(--card);font-weight:700}
+#ban{position:fixed;left:8px;right:8px;bottom:80px;z-index:6;max-width:560px;margin:auto;background:var(--acc);color:#fff;border-radius:16px;padding:12px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px #0005}
+#ban[hidden]{display:none}
+#banT{flex:1;font-weight:700;font-size:18px}
+#ban button{background:#fff;color:#111}
+#ban #banX{background:transparent;color:#fff;border:1px solid #fff8}
+#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:9;max-width:90vw;font-weight:600;text-align:center}
+#toast[hidden]{display:none}
+.ov{position:fixed;inset:0;background:#000a;z-index:8;display:grid;align-items:end;justify-items:center;overflow-y:auto}
+.ov[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.panel h2{font-size:30px}
+#dlg .panel{border-radius:20px;margin:16px;align-self:center}
+#dX{font-size:18px;margin:0}
+#fPhotoBox img{width:100%;max-height:240px;object-fit:cover;border-radius:12px}
+</style>
+<nav id="tabs">
+<button data-a="tab" data-id="ronda" aria-current="page">Ronda</button>
+<button data-a="tab" data-id="puntos">Puntos</button>
+<button data-a="tab" data-id="tiempos">Tiempos</button>
+</nav>
+<div id="ban" hidden role="alert"><span id="banT"></span><button id="banB"></button><button id="banX">Cerrar</button></div>
+<div id="toast" hidden role="status"></div>
+
+<div id="dlg" class="ov" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="dT">
+<h2 id="dT"></h2><p id="dX"></p>
+<button id="dOk" class="big"></button><button id="dNo" class="wide"></button>
+</div></div>
+
+<div id="sheet" class="ov" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT">
+<h2 id="shT">Punto</h2>
+<label>Nombre<input id="fName" maxlength="80" autocomplete="off"></label>
+<label>Nota: qué hay, dónde está el lector, cómo llegar<textarea id="fNote" rows="3" maxlength="500"></textarea></label>
+<div id="fPhotoBox"></div>
+<div class="row"><button id="fPhotoBtn">Hacer foto</button><button id="fGalBtn">De la galería</button></div>
+<input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
+<input type="file" id="fGal" accept="image/*" hidden>
+<label>Coordenadas (pégalas desde Google Maps)<input id="fCoord" inputmode="decimal" autocomplete="off" placeholder="41.73502, -2.45002"></label>
+<div id="fGps" class="mut"></div>
+<button id="fGpsBtn" class="wide">Guardar mi posición aquí</button>
+<button id="fSave" class="big">Guardar punto</button>
+<div class="row"><button id="fCancel">Cancelar</button><button id="fDel" class="ghost">Borrar punto</button></div>
+</div></div>
+
+<script>
+{
+const K='rondas-v1';
+const DEF={v:1,points:[],settings:{interval:60,from:'end',radius:20,shiftLen:480,sound:true,vib:true,wake:true},shift:{start:null,end:null},round:null,nextDue:null,ackDue:null,history:[]};
+const inClaude=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+let S,lsOK=true,view='ronda',me=null,gpsState='buscando',ed=null,ac=null,wl=null,lastRing=0;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hms=ms=>{ms=Math.max(0,Math.floor(ms/1000));return pad(Math.floor(ms/3600))+':'+pad(Math.floor(ms/60)%60)+':'+pad(ms%60)};
+const dur=ms=>{const s=Math.max(0,Math.floor(Math.abs(ms)/1000)),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return (h?h+':'+pad(m):m)+':'+pad(s%60)};
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const hasXY=p=>!!p&&typeof p.lat==='number'&&typeof p.lng==='number';
+const dist=(a,b)=>{const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*6371000*Math.asin(Math.sqrt(x))};
+const fmtD=m=>m<1000?Math.round(m)+' m':(m/1000).toFixed(2).replace('.',',')+' km';
+const shiftOn=()=>!!(S.shift.start&&!S.shift.end);
+
+function clean(s){
+  const o=JSON.parse(JSON.stringify(DEF));
+  if(!s||typeof s!=='object')return o;
+  Object.assign(o,s);
+  o.settings=Object.assign({},DEF.settings,s.settings||{});
+  o.shift=Object.assign({},DEF.shift,s.shift||{});
+  o.points=Array.isArray(s.points)?s.points:[];
+  o.history=Array.isArray(s.history)?s.history:[];
+  if(o.round&&typeof o.round==='object'){o.round.marks=o.round.marks||{};o.round.alerted=o.round.alerted||{}}else o.round=null;
+  return o;
+}
+function save(){
+  try{localStorage.setItem(K,JSON.stringify(S));lsOK=true}
+  catch(e){lsOK=false;toast('No se ha podido guardar en el móvil. Haz una copia de seguridad (pestaña Puntos).')}
+}
+
+/* ---------- sonido, vibración, pantalla ---------- */
+function unlockAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function beep(n=2){
+  if(!S.settings.sound)return;
+  try{unlockAudio();if(!ac)return;const t0=ac.currentTime;
+    for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=i%2?660:880;g.gain.setValueAtTime(.0001,t0+i*.32);g.gain.exponentialRampToValueAtTime(.35,t0+i*.32+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+i*.32+.26);o.connect(g).connect(ac.destination);o.start(t0+i*.32);o.stop(t0+i*.32+.28)}
+  }catch(e){}
+}
+function vib(p){if(!S.settings.vib)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+async function wake(){
+  const want=S.settings.wake&&shiftOn()&&document.visibilityState==='visible';
+  try{
+    if(want&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}
+    if(!want&&wl){await wl.release();wl=null}
+  }catch(e){wl=null}
+}
+
+/* ---------- avisos ---------- */
+let toastT;
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3800)}
+let banFn=null,banKind='';
+function banner(text,btn,fn,kind){ $('banT').textContent=text;$('banB').textContent=btn;banFn=fn;banKind=kind||'';$('ban').hidden=false }
+function hideBanner(kind){ if(!kind||banKind===kind){$('ban').hidden=true;banFn=null;banKind=''} }
+$('banB').onclick=()=>{const f=banFn;hideBanner();f&&f()};
+$('banX').onclick=()=>{if(banKind==='alarm'){S.ackDue=S.nextDue;save()}hideBanner()};
+
+function ask(title,text,ok,cancel,danger){
+  return new Promise(res=>{
+    $('dT').textContent=title;$('dX').textContent=text;$('dOk').textContent=ok||'Aceptar';
+    $('dNo').textContent=cancel||'Cancelar';$('dNo').hidden=cancel===false;
+    $('dOk').className=danger?'big danger':'big';$('dlg').hidden=false;$('dOk').focus();
+    const done=v=>{$('dlg').hidden=true;$('dOk').onclick=$('dNo').onclick=null;res(v)};
+    $('dOk').onclick=()=>done(true);$('dNo').onclick=()=>done(false);
+  });
+}
+
+/* ---------- GPS (se activa solo donde el navegador lo permite) ---------- */
+function gpsStart(){
+  if(!('geolocation' in navigator)){gpsState='off';gpsLine();return}
+  try{
+    navigator.geolocation.watchPosition(p=>{
+      me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};gpsState='ok';onGps();
+    },e=>{if(e.code===1||!me)gpsState=e.code===1?'off':'buscando';gpsLine();drawMaps();edGps()},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+  }catch(e){gpsState='off'}
+  gpsLine();
+}
+function gpsLine(){
+  $('gps').textContent=gpsState==='ok'?'GPS ±'+Math.round(me.acc)+' m':gpsState==='off'?(inClaude?'Sin GPS en esta versión':'GPS bloqueado'):'Buscando GPS…';
+}
+function onGps(){
+  gpsLine();drawMaps();edGps();
+  const R=S.round;if(!R)return;
+  const t=target();
+  if(t&&hasXY(t)&&$('tdist'))$('tdist').textContent=distText(t);
+  for(const p of S.points){
+    if(!hasXY(p)||R.marks[p.id]||R.alerted[p.id])continue;
+    if(dist(me,p)<=S.settings.radius){
+      R.alerted[p.id]=1;save();vib([200,100,200]);beep(2);
+      banner('Estás en el punto '+(S.points.indexOf(p)+1)+' · '+p.name,'Marcar',()=>mark(p.id),'near');
+      break;
+    }
+  }
+}
+function distText(p){
+  if(!hasXY(p))return '';
+  if(gpsState!=='ok'){const i=S.points.indexOf(p),pr=S.points[i-1];return hasXY(pr)?'A '+fmtD(dist(pr,p))+' del punto '+i:''}
+  return 'A '+fmtD(dist(me,p))+' de ti';
+}
+
+/* ---------- minimapa ---------- */
+function mapSVG(){
+  const pts=S.points.filter(hasXY);if(!pts.length)return '';
+  const all=pts.slice();const showMe=gpsState==='ok'&&me;if(showMe)all.push(me);
+  const lat0=all.reduce((a,p)=>a+p.lat,0)/all.length,lng0=all.reduce((a,p)=>a+p.lng,0)/all.length;
+  const kx=Math.cos(lat0*Math.PI/180)*111320,ky=110540;
+  const P=p=>[(p.lng-lng0)*kx,-(p.lat-lat0)*ky];
+  const xs=all.map(p=>P(p)[0]),ys=all.map(p=>P(p)[1]);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
+  const W=340,H=230,pd=26,sc=Math.min((W-2*pd)/Math.max(maxx-minx,30),(H-2*pd)/Math.max(maxy-miny,30));
+  const cx=(minx+maxx)/2,cy=(miny+maxy)/2;
+  const T=p=>{const[x,y]=P(p);return[(W/2+(x-cx)*sc).toFixed(1),(H/2+(y-cy)*sc).toFixed(1)]};
+  const R=S.round,t=R?target():null;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Minimapa de los puntos de la ronda">`;
+  s+=`<polyline points="${pts.map(p=>T(p).join(',')).join(' ')}" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="2" stroke-dasharray="5 5"/>`;
+  if(showMe&&t&&hasXY(t)){const a=T(me),b=T(t);s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e8461e" stroke-width="3" stroke-linecap="round"/>`}
+  for(const p of pts){
+    const[x,y]=T(p),i=S.points.indexOf(p)+1,m=R&&R.marks[p.id];
+    const fill=m?(m.s?'#8a929b':'#1f8a4c'):(t&&t.id===p.id?'#e8461e':'var(--bg)');
+    const ink=m||(t&&t.id===p.id)?'#fff':'currentColor';
+    s+=`<circle cx="${x}" cy="${y}" r="12" fill="${fill}" stroke="${m||(t&&t.id===p.id)?'none':'currentColor'}" stroke-width="2"/><text x="${x}" y="${y}" dy="5" text-anchor="middle" font-size="14" font-weight="700" fill="${ink}" font-family="Barlow Condensed,sans-serif">${i}</text>`;
+  }
+  if(showMe){const[x,y]=T(me),r=Math.min(Math.max(me.acc*sc,8),70);s+=`<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="#2563eb" fill-opacity=".15"/><circle cx="${x}" cy="${y}" r="7" fill="#2563eb" stroke="#fff" stroke-width="2.5"/>`}
+  const nice=[5,10,20,50,100,200,500,1000,2000].filter(m=>m*sc<=110).pop()||5;
+  s+=`<g fill="currentColor" font-size="12" font-family="Barlow,sans-serif"><rect x="12" y="${H-16}" width="${(nice*sc).toFixed(1)}" height="3"/><text x="12" y="${H-22}">${nice>=1000?nice/1000+' km':nice+' m'}</text><text x="${W-14}" y="20" text-anchor="end" font-weight="700">N ↑</text></g>`;
+  return s+'</svg>';
+}
+function mapBox(){
+  const svg=mapSVG();
+  return `<div class="map">${svg||`<p>Minimapa: cuando los puntos tengan coordenadas (pegadas, sacadas de la foto o importadas de una app de GPS) aquí verás el plano de la ronda con las distancias.</p>`}</div>`;
+}
+function drawMaps(){const svg=mapSVG();if(!svg)return;document.querySelectorAll('.map').forEach(m=>m.innerHTML=svg)}
+
+/* ---------- ronda ---------- */
+const target=()=>S.round?S.points.find(p=>!S.round.marks[p.id]):null;
+const doneCount=()=>S.round?S.points.filter(p=>S.round.marks[p.id]).length:0;
+
+function startShift(){
+  S.shift={start:Date.now(),end:null};S.history=[];S.nextDue=null;S.ackDue=null;save();wake();render();
+  toast('Jornada empezada a las '+hm(S.shift.start));
+}
+async function endShift(){
+  if(!(await ask('¿Terminar la jornada?',S.round?'Hay una ronda en curso; se cerrará con lo marcado hasta ahora.':'Se para el cronómetro de jornada y las alarmas de ronda.','Terminar jornada','Seguir trabajando',true)))return;
+  if(S.round)closeRound();
+  S.shift.end=Date.now();S.nextDue=null;save();wake();hideBanner();render();
+  const n=S.history.length;toast('Jornada de '+dur(S.shift.end-S.shift.start)+' · '+n+' ronda'+(n===1?'':'s'));
+}
+function startRound(){
+  if(!S.points.length){go('puntos');return}
+  if(!shiftOn())startShift();
+  S.round={start:Date.now(),marks:{},alerted:{}};S.ackDue=null;save();hideBanner();unlockAudio();go('ronda');
+}
+async function mark(id){
+  const p=S.points.find(x=>x.id===id);if(!p||!S.round)return;
+  const i=S.points.indexOf(p)+1;
+  if(!(await ask('¿Punto '+i+' marcado?','Confirma que has fichado: '+p.name,'Sí, está marcado','Todavía no')))return;
+  if(!S.round)return;
+  S.round.marks[id]={t:Date.now()};save();vib(80);hideBanner('near');render();
+  if(!target())allDone();
+}
+async function skip(id){
+  const p=S.points.find(x=>x.id===id);if(!p||!S.round)return;
+  if(!(await ask('¿Saltar este punto?',p.name+' quedará como no marcado en esta ronda.','Saltar punto','Volver')))return;
+  S.round.marks[id]={t:Date.now(),s:1};save();render();
+  if(!target())allDone();
+}
+async function allDone(){
+  if(await ask('Ronda completa','Has pasado por todos los puntos. ¿Cierras la ronda y empieza la cuenta atrás para la siguiente?','Terminar ronda','Todavía no'))closeRound(true);
+}
+async function tapPt(id){
+  const m=S.round&&S.round.marks[id];
+  if(!m){mark(id);return}
+  const p=S.points.find(x=>x.id===id);
+  if(await ask('¿Desmarcar?',p.name+' volverá a quedar pendiente.','Desmarcar','Dejar como está')){delete S.round.marks[id];delete S.round.alerted[id];save();render()}
+}
+async function endRound(){
+  const left=S.points.length-doneCount();
+  if(left&&!(await ask('¿Terminar la ronda?','Quedan '+left+' punto'+(left>1?'s':'')+' sin marcar.','Terminar igualmente','Seguir con la ronda',true)))return;
+  closeRound(true);
+}
+function closeRound(msg){
+  const R=S.round;if(!R)return;const end=Date.now();
+  const ok=S.points.filter(p=>R.marks[p.id]&&!R.marks[p.id].s).length,sk=S.points.filter(p=>R.marks[p.id]&&R.marks[p.id].s).length;
+  S.history.push({start:R.start,end,done:ok,skipped:sk,total:S.points.length});
+  if(S.history.length>60)S.history=S.history.slice(-60);
+  S.round=null;S.nextDue=(S.settings.from==='start'?R.start:end)+S.settings.interval*60000;S.ackDue=null;
+  save();hideBanner('near');render();
+  if(msg)toast('Ronda de '+dur(end-R.start)+'. Siguiente a las '+hm(S.nextDue));
+}
+
+/* ---------- puntos ---------- */
+function openEd(id){
+  const p=id?S.points.find(x=>x.id===id):null;
+  ed=p?JSON.parse(JSON.stringify(p)):{id:uid(),name:'Punto '+(S.points.length+1),note:'',photo:null};
+  ed.isNew=!p;
+  if(ed.isNew&&gpsState==='ok'&&me.acc<=60){ed.lat=me.lat;ed.lng=me.lng;ed.acc=me.acc}
+  $('shT').textContent=p?'Punto '+(S.points.indexOf(p)+1):'Nuevo punto';
+  $('fName').value=ed.name;$('fNote').value=ed.note||'';$('fCoord').value=hasXY(ed)?ed.lat.toFixed(6)+', '+ed.lng.toFixed(6):'';$('fDel').hidden=!p;
+  edPhoto();edGps();$('sheet').hidden=false;
+}
+function edPhoto(){$('fPhotoBox').innerHTML=ed.photo?`<img src="${esc(ed.photo)}" alt="Foto del punto">`:'';$('fPhotoBtn').textContent=ed.photo?'Otra foto':'Hacer foto'}
+function edGps(){
+  if(!ed)return;
+  $('fGps').textContent=gpsState==='ok'?(hasXY(ed)?'Posición guardada'+(ed.acc?' (±'+Math.round(ed.acc)+' m)':'')+'. También puedes pegar otras coordenadas arriba.':'Ponte en el punto y pulsa el botón, o pega las coordenadas arriba.'):'En Google Maps, mantén pulsado sobre tu punto azul, toca los números que aparecen para copiarlos y pégalos arriba.';
+  $('fGpsBtn').hidden=gpsState!=='ok';$('fGpsBtn').disabled=gpsState!=='ok';
+}
+$('fPhotoBtn').onclick=()=>$('fPhoto').click();
+$('fGalBtn').onclick=()=>$('fGal').click();
+const onPhoto=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!ed)return;
+  try{ed.photo=await shrink(f);edPhoto()}catch(err){toast('No se pudo leer la foto');return}
+  try{const g=exifGps(await f.arrayBuffer());if(g&&!$('fCoord').value.trim()){$('fCoord').value=g.lat.toFixed(6)+', '+g.lng.toFixed(6);toast('Coordenadas sacadas de la foto')}}catch(err){}
+};
+$('fPhoto').onchange=onPhoto;$('fGal').onchange=onPhoto;
+/* lee la posición GPS guardada dentro de una foto JPEG, si el móvil la deja */
+function exifGps(buf){
+  const v=new DataView(buf);if(v.getUint16(0)!==0xFFD8)return null;
+  let o=2;
+  while(o+4<v.byteLength){
+    const mk=v.getUint16(o),len=v.getUint16(o+2);
+    if(mk===0xFFE1&&v.getUint32(o+4)===0x45786966){
+      const t=o+10,le=v.getUint16(t)===0x4949,u16=x=>v.getUint16(t+x,le),u32=x=>v.getUint32(t+x,le);
+      const ifd=x=>{const n=u16(x),r={};for(let i=0;i<n;i++){const e=x+2+i*12;r[u16(e)]={type:u16(e+2),cnt:u32(e+4),off:e+8}}return r};
+      const i0=ifd(u32(4));if(!i0[0x8825])return null;
+      const g=ifd(u32(i0[0x8825].off));
+      const rat=e=>{const b=u32(e.off),a=[0,1,2].map(k=>u32(b+k*8)/u32(b+k*8+4));return a[0]+a[1]/60+a[2]/3600};
+      if(!g[2]||!g[4])return null;
+      let lat=rat(g[2]),lng=rat(g[4]);
+      if(g[1]&&String.fromCharCode(v.getUint8(t+g[1].off))==='S')lat=-lat;
+      if(g[3]&&String.fromCharCode(v.getUint8(t+g[3].off))==='W')lng=-lng;
+      return isFinite(lat)&&isFinite(lng)&&(lat||lng)?{lat,lng}:null;
+    }
+    if((mk&0xFF00)!==0xFF00)break;o+=2+len;
+  }
+  return null;
+}
+$('fGpsBtn').onclick=()=>{if(gpsState!=='ok'||!ed)return;ed.lat=me.lat;ed.lng=me.lng;ed.acc=me.acc;$('fCoord').value=me.lat.toFixed(6)+', '+me.lng.toFixed(6);edGps();toast('Posición guardada')};
+function parseCoord(t){t=String(t||'').trim();if(!t)return null;const m=t.match(/(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/);if(!m)return false;const la=+m[1],lo=+m[2];if(Math.abs(la)>90||Math.abs(lo)>180)return false;return{lat:la,lng:lo}}
+$('fCancel').onclick=()=>{ed=null;$('sheet').hidden=true};
+$('fSave').onclick=()=>{
+  if(!ed)return;
+  const c=parseCoord($('fCoord').value);
+  if(c===false){toast('Las coordenadas no se entienden. Deben ser como 41.73502, -2.45002');$('fCoord').focus();return}
+  if(c===null){delete ed.lat;delete ed.lng;delete ed.acc}
+  else if(!hasXY(ed)||Math.abs(c.lat-ed.lat)>1e-6||Math.abs(c.lng-ed.lng)>1e-6){ed.lat=c.lat;ed.lng=c.lng;delete ed.acc}
+  ed.name=$('fName').value.trim()||'Punto';ed.note=$('fNote').value.trim();
+  const isNew=ed.isNew;delete ed.isNew;
+  const i=S.points.findIndex(x=>x.id===ed.id);if(i<0)S.points.push(ed);else S.points[i]=ed;
+  ed=null;$('sheet').hidden=true;save();render();toast(isNew?'Punto añadido':'Punto guardado');
+};
+$('fDel').onclick=async()=>{
+  if(!ed)return;const id=ed.id,nm=ed.name;$('sheet').hidden=true;
+  if(await ask('¿Borrar el punto?',nm+' se quitará de la ruta.','Borrar','Cancelar',true)){S.points=S.points.filter(x=>x.id!==id);if(S.round){delete S.round.marks[id]}ed=null;save();render()}
+  else $('sheet').hidden=false;
+};
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+    const k=Math.min(1,800/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.62);
+  }finally{URL.revokeObjectURL(url)}
+}
+function move(id,d){const i=S.points.findIndex(x=>x.id===id),j=i+d;if(i<0||j<0||j>=S.points.length)return;[S.points[i],S.points[j]]=[S.points[j],S.points[i]];save();render()}
+
+/* ---------- copia de seguridad ---------- */
+const backup=()=>JSON.stringify({app:'rondas',v:1,points:S.points,settings:S.settings});
+function download(){
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));a.download='rondas-copia.json';document.body.append(a);a.click();a.remove();toast('Si no ves la descarga, usa «Copiar copia»')}
+  catch(e){toast('Aquí no se puede descargar; usa «Copiar copia»')}
+}
+async function copyBk(){
+  try{await navigator.clipboard.writeText(backup());toast('Copia copiada. Pégala en una nota o mándatela por WhatsApp.')}
+  catch(e){$('bkTxt').value=backup();$('bkTxt').select();toast('Copia el texto del cuadro')}
+}
+async function restore(txt){
+  let d;try{d=JSON.parse(txt)}catch(e){toast('Ese texto no es una copia válida');return}
+  if(!d||!Array.isArray(d.points)){toast('Ese texto no es una copia válida');return}
+  const num=v=>typeof v==='number'&&isFinite(v)?v:undefined;
+  const pts=d.points.filter(p=>p&&typeof p.name==='string').map(p=>({id:String(p.id||uid()).slice(0,20),name:p.name.slice(0,80),note:String(p.note||'').slice(0,500),photo:typeof p.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(p.photo)?p.photo:null,lat:num(p.lat),lng:num(p.lng),acc:num(p.acc)}));
+  if(!(await ask('¿Restaurar la copia?','Se cargarán '+pts.length+' puntos y sustituirán a los actuales ('+S.points.length+').','Restaurar','Cancelar',true)))return;
+  S.points=pts;if(d.settings&&typeof d.settings==='object')S.settings=Object.assign({},S.settings,d.settings);
+  save();render();toast('Copia restaurada');
+}
+
+/* ---------- importar puntos de apps de GPS ---------- */
+function parseGeo(txt,fname){
+  const out=[],ok=(la,lo)=>isFinite(la)&&isFinite(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180&&(la||lo);
+  if(/^\s*PK/.test(txt))throw new Error('kmz');
+  if(/<(gpx|kml)[\s>]/i.test(txt)){
+    const d=new DOMParser().parseFromString(txt,'application/xml');
+    const kid=(el,n)=>{const c=[...el.children].find(x=>x.localName===n);return c?c.textContent.trim():''};
+    for(const w of [...d.getElementsByTagName('*')].filter(e=>e.localName==='wpt')){const la=+w.getAttribute('lat'),lo=+w.getAttribute('lon');if(ok(la,lo))out.push({name:kid(w,'name'),note:kid(w,'desc')||kid(w,'cmt'),lat:la,lng:lo})}
+    for(const pm of [...d.getElementsByTagName('*')].filter(e=>e.localName==='Placemark')){
+      const pt=[...pm.getElementsByTagName('*')].find(e=>e.localName==='Point');if(!pt)continue;
+      const c=[...pt.getElementsByTagName('*')].find(e=>e.localName==='coordinates');if(!c)continue;
+      const [lo,la]=c.textContent.trim().split(/[\s,]+/).map(Number);
+      if(ok(la,lo))out.push({name:kid(pm,'name'),note:kid(pm,'description').replace(/<[^>]*>/g,' ').trim(),lat:la,lng:lo});
+    }
+    return out;
+  }
+  const lines=txt.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return out;
+  const sep=lines[0].includes(';')?';':lines[0].includes('\t')?'\t':',';
+  const split=l=>l.split(sep).map(x=>x.trim().replace(/^"|"$/g,''));
+  const hd=split(lines[0]).map(x=>x.toLowerCase());
+  const li=hd.findIndex(x=>/^(lat|latitud|latitude|y)$/.test(x)),gi=hd.findIndex(x=>/^(lon|lng|long|longitud|longitude|x)$/.test(x)),ni=hd.findIndex(x=>/(name|nombre|title|t[ií]tulo)/.test(x)),di=hd.findIndex(x=>/(desc|nota|note|comment)/.test(x));
+  if(li>=0&&gi>=0){for(const l of lines.slice(1)){const c=split(l),la=+c[li],lo=+c[gi];if(ok(la,lo))out.push({name:ni>=0?c[ni]:'',note:di>=0?c[di]:'',lat:la,lng:lo})}return out}
+  for(const l of lines){const c=split(l),nums=c.map(Number);const k=nums.findIndex((n,i)=>c[i]!==''&&isFinite(n)&&i+1<c.length&&ok(n,nums[i+1])&&c[i].includes('.'));if(k<0)continue;out.push({name:c.find((x,i)=>i!==k&&i!==k+1&&x&&!isFinite(+x))||'',note:'',lat:nums[k],lng:nums[k+1]})}
+  return out;
+}
+async function importGeo(txt,fname){
+  let list;try{list=parseGeo(txt,fname)}catch(e){toast(e.message==='kmz'?'Ese es un KMZ: expórtalo como KML o GPX':'No he podido leer ese archivo');return}
+  if(!list.length){toast('No he encontrado puntos con coordenadas en ese archivo');return}
+  const key=s=>String(s||'').trim().toLowerCase();
+  let upd=0,add=0;const plan=list.map(w=>{const p=w.name&&S.points.find(x=>key(x.name)===key(w.name));p?upd++:add++;return[w,p]});
+  if(!(await ask('Importar '+list.length+' punto'+(list.length>1?'s':''),(upd?upd+' ya existen y se les pondrán las coordenadas. ':'')+(add?add+' se añadirán al final de la ruta.':''),'Importar','Cancelar')))return;
+  for(const[w,p]of plan){
+    if(p){p.lat=w.lat;p.lng=w.lng;delete p.acc}
+    else S.points.push({id:uid(),name:(w.name||'Punto '+(S.points.length+1)).slice(0,80),note:String(w.note||'').slice(0,500),photo:null,lat:w.lat,lng:w.lng});
+  }
+  save();render();toast('Importados: '+upd+' actualizados, '+add+' nuevos');
+}
+
+/* ---------- pintar ---------- */
+function ptRow(p,i,mode){
+  const R=S.round,m=R&&R.marks[p.id],t=R&&target(),nx=S.points[i+1];
+  const st=m?(m.s?'skip':'ok'):(t&&t.id===p.id?'next':'');
+  const sub=st==='ok'?'Marcado a las '+hm(m.t):st==='skip'?'Saltado':(p.note||(hasXY(p)?'Con coordenadas':'Sin nota'));
+  const leg=hasXY(p)&&hasXY(nx)?`<div class="leg">${fmtD(dist(p,nx))} hasta el ${i+2}</div>`:'';
+  const act=mode==='round'?'tapPt':'edit';
+  const mv=mode==='edit'?`<div class="mv"><button data-a="up" data-id="${esc(p.id)}" aria-label="Subir" ${i?'':'disabled'}>▲</button><button data-a="down" data-id="${esc(p.id)}" aria-label="Bajar" ${i<S.points.length-1?'':'disabled'}>▼</button></div>`:'';
+  return `<li class="pt ${st}"><button data-a="${act}" data-id="${esc(p.id)}"><span class="no">${i+1}</span>${p.photo?`<img src="${esc(p.photo)}" alt="">`:''}<span class="tx"><b>${esc(p.name)}</b><small>${esc(sub)}</small></span></button>${mv}${leg}</li>`;
+}
+function routeLen(){let s=0,c=0;for(let i=0;i<S.points.length-1;i++)if(hasXY(S.points[i])&&hasXY(S.points[i+1])){s+=dist(S.points[i],S.points[i+1]);c++}return c?s:0}
+
+function renderRonda(){
+  const v=$('v-ronda'),n=S.points.length;
+  if(!n){v.innerHTML=`<div class="empty"><h2>Aún no hay puntos</h2><p class="mut">En tu primera ronda, ve añadiendo cada punto en orden con su nombre, una nota y una foto. Así te aprendes la ruta.</p><button class="big" data-a="add">Añadir el primer punto</button></div>`;return}
+  const R=S.round;
+  if(!R){
+    const last=S.history[S.history.length-1];
+    v.innerHTML=`<div class="hero" id="hero"><div class="lab" id="cdLab">Próxima ronda</div><div class="num huge" id="cd">--:--</div><div class="mut" id="cdAt"></div></div>
+<button class="big" data-a="startRound">Empezar ronda</button>
+${last?`<p class="mut" style="margin:0">Última ronda: ${hm(last.start)} · ${dur(last.end-last.start)} · ${last.done}/${last.total} puntos${last.skipped?' · '+last.skipped+' saltados':''}</p>`:''}
+${mapBox()}
+<h3>Ruta · ${n} punto${n>1?'s':''}</h3><ol class="list">${S.points.map((p,i)=>ptRow(p,i,'view')).join('')}</ol>`;
+    return;
+  }
+  const t=target(),d=doneCount(),i=t?S.points.indexOf(t)+1:0;
+  v.innerHTML=`<div class="rhead"><div><div class="lab">Ronda en curso · desde las ${hm(R.start)}</div><div class="num mid" id="rtime">0:00</div></div><div class="num mid">${d}/${n}</div></div>
+<div class="prog"><div style="width:${(d/n*100).toFixed(1)}%"></div></div>
+${t?`<div class="target"><div class="lab">Siguiente punto</div><h2><span class="no">${i}</span>${esc(t.name)}</h2>${t.note?`<p>${esc(t.note)}</p>`:''}${t.photo?`<img src="${esc(t.photo)}" alt="Foto del punto ${i}">`:''}<div id="tdist">${esc(distText(t))}</div><button class="big" data-a="mark" data-id="${esc(t.id)}">Marcar punto</button><button class="wide ghost" data-a="skip" data-id="${esc(t.id)}">No se puede marcar · saltar</button></div>`
+:`<div class="card"><h2>Todos los puntos hechos</h2><button class="big" data-a="closeRound">Terminar ronda</button></div>`}
+${mapBox()}
+<h3>Ruta</h3><p class="mut" style="margin:-8px 0 0;font-size:14px">Toca cualquier punto para marcarlo fuera de orden o desmarcarlo.</p>
+<ol class="list">${S.points.map((p,k)=>ptRow(p,k,'round')).join('')}</ol>
+<button class="wide ghost" data-a="endRound">Terminar ronda</button>`;
+}
+function renderPuntos(){
+  const v=$('v-puntos'),n=S.points.length,L=routeLen();
+  v.innerHTML=`<h2 style="font-size:32px">Puntos de la ronda</h2>
+<p class="mut" style="margin:0">Añádelos en el orden en que se hacen. Toca uno para cambiar el nombre, la nota o la foto; usa las flechas para reordenar.</p>
+${mapBox()}
+${n?`<p style="margin:0"><b>${n} punto${n>1?'s':''}</b>${L?' · recorrido aproximado '+fmtD(L):''}</p><ol class="list">${S.points.map((p,i)=>ptRow(p,i,'edit')).join('')}</ol>`:''}
+<button class="big" data-a="add">Añadir punto</button>
+<details class="card"><summary>Traer coordenadas de otra app</summary>
+<p class="mut" style="margin:0">Importa los puntos guardados con una app de GPS (por ejemplo GPS Waypoints o GPSLogger) exportados como GPX, KML o CSV. Si un punto se llama igual que uno de aquí, solo se le ponen las coordenadas; si no, se añade al final.</p>
+<button data-a="impGeo">Elegir archivo GPX, KML o CSV</button>
+<input type="file" id="geoFile" accept=".gpx,.kml,.csv,.txt,application/gpx+xml,application/vnd.google-earth.kml+xml,text/csv,text/plain,application/xml,text/xml" hidden>
+</details>
+<details class="card"><summary>Copia de seguridad</summary>
+<p class="mut" style="margin:0">Guarda tus puntos, notas y fotos fuera del móvil por si se borran los datos o cambias de versión de la app.</p>
+<div class="row"><button data-a="copyBk">Copiar copia</button>${inClaude?'':'<button data-a="download">Descargar archivo</button>'}</div>
+<label>Restaurar: pega aquí una copia<textarea id="bkTxt" rows="3" placeholder="Pega aquí el texto de la copia"></textarea></label>
+<div class="row"><button data-a="restoreTxt">Restaurar desde el texto</button><button data-a="restoreFile">Elegir archivo</button></div>
+<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" hidden>
+</details>`;
+  $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)restore(await f.text())};
+  $('geoFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importGeo(await f.text(),f.name)};
+}
+function renderTiempos(){
+  const v=$('v-tiempos'),s=S.settings,on=shiftOn();
+  const hist=S.history.slice().reverse();
+  v.innerHTML=`<div class="card"><h3 style="margin:0">Jornada</h3>
+${on?`<div class="kv"><span>Llevas</span><b id="tEl">--</b></div><div class="kv"><span>Te quedan</span><b id="tLeft">--</b></div>
+<label>Hora de inicio (ajústala si empezaste antes)<input type="time" id="tStart" value="${hm(S.shift.start)}"></label>`
+:`<p class="mut" style="margin:0">${S.shift.end?'Última jornada: '+hm(S.shift.start)+' a '+hm(S.shift.end)+' · '+dur(S.shift.end-S.shift.start):'Sin empezar. También se empieza sola al iniciar la primera ronda.'}</p>`}
+<div class="lab">Duración prevista</div>
+<div class="step"><button data-a="len" data-id="-30" aria-label="Media hora menos">−30</button><span class="num" id="tLen">${Math.floor(s.shiftLen/60)} h ${pad(s.shiftLen%60)} min</span><button data-a="len" data-id="30" aria-label="Media hora más">+30</button></div>
+${on?`<p class="mut" style="margin:0">Sales a las <b id="tEnd">${hm(S.shift.start+s.shiftLen*60000)}</b></p><button class="big danger" data-a="endShift">Terminar jornada</button>`:`<button class="big" data-a="startShift">Empezar jornada</button>`}
+</div>
+<div class="card"><h3 style="margin:0">Rondas</h3>
+<div class="lab">Cada cuánto toca ronda</div>
+<div class="step"><button data-a="int" data-id="-5" aria-label="5 minutos menos">−5</button><span class="num">${s.interval} min</span><button data-a="int" data-id="5" aria-label="5 minutos más">+5</button></div>
+<label>La cuenta atrás empieza
+<select id="sFrom"><option value="end" ${s.from==='end'?'selected':''}>al terminar cada ronda</option><option value="start" ${s.from==='start'?'selected':''}>al empezar cada ronda</option></select></label>
+${S.nextDue&&!S.round?`<div class="kv"><span>Próxima ronda a las ${hm(S.nextDue)}</span><b id="cd2">--</b></div>
+<div class="row"><button data-a="due" data-id="-5">Adelantar 5 min</button><button data-a="due" data-id="5">Retrasar 5 min</button></div>`
+:on&&!S.round?`<button data-a="dueNow">Programar la próxima desde ahora</button>`:''}
+</div>
+<div class="card"><h3 style="margin:0">Avisos</h3>
+<label class="tog">Sonido al tocar ronda y al llegar a un punto<input type="checkbox" id="sSound" ${s.sound?'checked':''}></label>
+<label class="tog">Vibración<input type="checkbox" id="sVib" ${s.vib?'checked':''}></label>
+<label class="tog">Mantener la pantalla encendida durante la jornada<input type="checkbox" id="sWake" ${s.wake?'checked':''}></label>
+<label>Aviso de llegada al punto (solo con GPS)
+<select id="sRad">${[10,15,20,30,50].map(r=>`<option value="${r}" ${s.radius===r?'selected':''}>a ${r} m</option>`).join('')}</select></label>
+<p class="mut" style="margin:0;font-size:14px">Los avisos suenan con la app abierta. Si el móvil apaga la pantalla, sube el tiempo de pantalla en Ajustes del móvil durante el turno.</p>
+<button data-a="test">Probar aviso</button>
+</div>
+<div class="card"><h3 style="margin:0">Rondas de hoy</h3>
+${hist.length?`<table><thead><tr><th>Inicio</th><th>Duración</th><th>Puntos</th></tr></thead><tbody>${hist.map(h=>`<tr><td>${hm(h.start)}</td><td>${dur(h.end-h.start)}</td><td>${h.done}/${h.total}${h.skipped?' ('+h.skipped+' saltados)':''}</td></tr>`).join('')}</tbody></table>`:'<p class="mut" style="margin:0">Todavía ninguna.</p>'}
+</div>`;
+  const st=$('tStart');if(st)st.onchange=()=>{const[h,m]=st.value.split(':').map(Number);if(isNaN(h))return;const d=new Date();d.setHours(h,m,0,0);let t=d.getTime();if(t>Date.now())t-=86400000;S.shift.start=t;save();render()};
+  $('sFrom').onchange=e=>{S.settings.from=e.target.value;save()};
+  $('sRad').onchange=e=>{S.settings.radius=+e.target.value;save()};
+  $('sSound').onchange=e=>{S.settings.sound=e.target.checked;save()};
+  $('sVib').onchange=e=>{S.settings.vib=e.target.checked;save()};
+  $('sWake').onchange=e=>{S.settings.wake=e.target.checked;save();wake()};
+}
+function render(){renderRonda();renderPuntos();renderTiempos();tick()}
+
+function go(v){
+  view=v;for(const x of['ronda','puntos','tiempos'])$('v-'+x).hidden=x!==v;
+  document.querySelectorAll('#tabs button').forEach(b=>{if(b.dataset.id===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  try{sessionStorage.setItem('rondas-view',v)}catch(e){}
+  render();scrollTo(0,0);
+}
+
+/* ---------- reloj ---------- */
+function tick(){
+  const now=Date.now(),on=shiftOn(),R=S.round,set=(id,t)=>{const e=$(id);if(e)e.textContent=t};
+  set('clock',on?hms(now-S.shift.start):S.shift.end?hms(S.shift.end-S.shift.start):'00:00:00');
+  let sub='Jornada sin empezar',late=false;
+  if(R)sub='Ronda en curso · '+doneCount()+'/'+S.points.length+' · '+dur(now-R.start);
+  else if(on&&S.nextDue){const d=S.nextDue-now;late=d<=0;sub=late?'Ronda pendiente desde hace '+dur(-d):'Próxima ronda en '+dur(d)+' · a las '+hm(S.nextDue)}
+  else if(on)sub='Jornada en marcha · empieza la ronda cuando quieras';
+  else if(S.shift.end)sub='Jornada terminada';
+  set('sub',sub);$('sub').classList.toggle('late',late);
+  if(R)set('rtime',dur(now-R.start));
+  const hero=$('hero');
+  if(hero){
+    if(on&&S.nextDue){const d=S.nextDue-now;set('cdLab',d<=0?'Ronda pendiente desde hace':'Próxima ronda en');set('cd',dur(d));set('cdAt',d<=0?'Tocaba a las '+hm(S.nextDue):'a las '+hm(S.nextDue));hero.classList.toggle('late',d<=0)}
+    else{set('cdLab',on?'Primera ronda':'Jornada sin empezar');set('cd',on?'Ya':'--:--');set('cdAt',on?'Empieza cuando quieras':'Se empieza sola con la primera ronda');hero.classList.remove('late')}
+  }
+  if(S.nextDue)set('cd2',dur(S.nextDue-now));
+  if(on){set('tEl',dur(now-S.shift.start));const left=S.shift.start+S.settings.shiftLen*60000-now;set('tLeft',left>=0?dur(left):'+'+dur(-left)+' de más')}
+  if(on&&!R&&S.nextDue&&now>=S.nextDue&&S.ackDue!==S.nextDue){
+    if(banKind!=='alarm')banner('¡Toca ronda!','Empezar ronda',startRound,'alarm');
+    if(now-lastRing>15000){lastRing=now;beep(4);vib([400,200,400,200,400])}
+  }else if(banKind==='alarm')hideBanner('alarm');
+}
+
+/* ---------- acciones ---------- */
+const act={
+  tab:id=>go(id),add:()=>openEd(null),edit:id=>openEd(id),up:id=>move(id,-1),down:id=>move(id,1),
+  startRound,mark,skip,tapPt,endRound,closeRound:()=>closeRound(true),startShift,endShift,
+  len:d=>{S.settings.shiftLen=Math.min(24*60,Math.max(60,S.settings.shiftLen+ +d));save();render()},
+  int:d=>{const o=S.settings.interval;S.settings.interval=Math.min(600,Math.max(5,o+ +d));if(S.nextDue)S.nextDue+=(S.settings.interval-o)*60000;S.ackDue=null;save();render()},
+  due:d=>{S.nextDue+= +d*60000;S.ackDue=null;save();render()},
+  dueNow:()=>{S.nextDue=Date.now()+S.settings.interval*60000;S.ackDue=null;save();render()},
+  test:()=>{unlockAudio();beep(4);vib([400,200,400]);toast('Así sonará el aviso')},
+  impGeo:()=>$('geoFile').click(),
+  copyBk,download,restoreTxt:()=>restore($('bkTxt').value),restoreFile:()=>$('bkFile').click()
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=act[b.dataset.a];if(f)f(b.dataset.id)});
+document.addEventListener('pointerdown',unlockAudio,{once:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){tick();wake()}});
+
+/* ---------- arranque ---------- */
+function start(d){
+  let raw=null;try{raw=localStorage.getItem(K)}catch(e){lsOK=false}
+  let s=null;try{s=raw?JSON.parse(raw):null}catch(e){}
+  if(!s&&d&&d.S)s=d.S;
+  S=clean(s);
+  try{const v=sessionStorage.getItem('rondas-view');if(v)view=v}catch(e){}
+  go(view);gpsStart();wake();setInterval(tick,1000);
+  if(!lsOK)toast('Este navegador no deja guardar datos: haz copia de seguridad.');
+}
+window.claude?.hot?.snapshot?.(()=>lsOK?{}:{S});
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
